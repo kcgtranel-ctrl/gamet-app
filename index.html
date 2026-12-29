@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <title>GAMET PRO — Sistem Monitoring Ganti kWH Meter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <!-- Chart.js & Leaflet dimuat on-demand oleh JavaScript.html (hanya untuk dashboard admin) -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- OVERLAY LOADING -->
+  <div id="loader" class="loader-overlay hidden" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loader-text">Memproses data...</p>
+  </div>
+  <!-- POPVIEW STATUS FSO (MENGIKUTI LETAK ICON) -->
+  <div id="status-popover" class="status-popover hidden" role="dialog" aria-labelledby="popover-title" aria-live="polite">
+    <div class="popover-head">
+      <strong id="popover-title">Status FSO</strong>
+      <button type="button" class="popover-close" onclick="closeStatusPopover()" aria-label="Tutup status FSO">&times;</button>
+    </div>
+    <p id="popover-desc">-</p>
+  </div>
+  <!-- HALAMAN LOGIN -->
+  <div id="login-view" class="login-container">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="brand-icon"><i class="fas fa-bolt" aria-hidden="true"></i></div>
+        <h2>GAMET PRO</h2>
+        <p>Sistem Monitoring Ganti kWH Meter &amp; Work Order</p>
+      </div>
+      <form id="login-form" autocomplete="on">
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input type="text" id="login-username" name="username" autocomplete="username" placeholder="Masukkan username" required>
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" name="password" autocomplete="current-password" placeholder="Masukkan password" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">
+          <i class="fas fa-sign-in-alt" aria-hidden="true"></i> Masuk ke Aplikasi
+        </button>
+      </form>
+      <div class="login-hint">
+        <small>Masuk menggunakan akun <b>GAMET PRO</b> yang terdaftar.</small>
+      </div>
+    </div>
+  </div>
+  <!-- APLIKASI UTAMA -->
+  <div id="app-view" class="app-layout hidden">
+    <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+      <div>
+        <div class="sidebar-top">
+          <div class="sidebar-brand">
+            <i class="fas fa-bolt" aria-hidden="true"></i>
+            <span class="brand-text">GAMET <b>PRO</b></span>
+          </div>
+          <button type="button" class="collapse-btn" onclick="toggleSidebar()" aria-label="Sembunyikan / Tampilkan Menu" aria-expanded="true" aria-controls="sidebar-nav">
+            <i id="collapse-icon" class="fas fa-angle-left" aria-hidden="true"></i>
+          </button>
+        </div>
+        <nav id="sidebar-nav" class="sidebar-nav" aria-label="Navigasi utama">
+          <button type="button" id="menu-petugas-home" class="nav-item hidden" data-tab="petugas-home" onclick="openPetugasHome()" aria-label="Beranda">
+            <i class="fas fa-house" aria-hidden="true"></i>
+            <span class="nav-label">Beranda</span>
+          </button>
+          <button type="button" id="menu-dashboard" class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard', this)" aria-label="Dashboard">
+            <i class="fas fa-chart-pie" aria-hidden="true"></i>
+            <span class="nav-label">Dashboard</span>
+          </button>
+          <button type="button" id="menu-planning" class="nav-item hidden" data-tab="planning" onclick="switchTab('planning', this)" aria-label="Rencanakan WO">
+            <i class="fas fa-calendar-plus" aria-hidden="true"></i>
+            <span class="nav-label">Rencanakan WO</span>
+          </button>
+          <button type="button" id="menu-wo" class="nav-item" data-tab="wo" onclick="handleWoMenuClick(this)" aria-label="Work Order (WO)">
+            <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+            <span class="nav-label">Work Order (WO)</span>
+          </button>
+          <button type="button" id="menu-petugas-profil" class="nav-item hidden" data-tab="petugas-profil" onclick="openPetugasProfil()" aria-label="Profil Petugas">
+            <i class="fas fa-user-circle" aria-hidden="true"></i>
+            <span class="nav-label">Profil Petugas</span>
+          </button>
+          <button type="button" id="menu-petugas-upload" class="nav-item hidden" data-action="upload" onclick="openFormModal()" aria-label="Upload Foto">
+            <i class="fas fa-camera" aria-hidden="true"></i>
+            <span class="nav-label">Upload Foto</span>
+          </button>
+          <button type="button" id="menu-petugas-done" class="nav-item hidden" data-action="done" onclick="openWoTabWithView('SUDAH')" aria-label="Selesai">
+            <i class="fas fa-circle-check" aria-hidden="true"></i>
+            <span class="nav-label">Selesai</span>
+          </button>
+          <button type="button" id="menu-admin" class="nav-item hidden" data-tab="admin" onclick="switchTab('admin', this)" aria-label="Menu Administrator">
+            <i class="fas fa-user-shield" aria-hidden="true"></i>
+            <span class="nav-label">Menu Administrator</span>
+          </button>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="user-badge">
+          <div class="user-avatar"><i class="fas fa-user" aria-hidden="true"></i></div>
+          <div class="user-info">
+            <strong id="display-nama">-</strong>
+            <span id="display-role" class="role-pill">-</span>
+          </div>
+        </div>
+        <button type="button" onclick="logout()" class="btn btn-danger btn-sm btn-block">
+          <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+          <span class="nav-label">Keluar</span>
+        </button>
+      </div>
+    </aside>
+    <!-- AREA KONTEN UTAMA -->
+    <main id="main-content" class="main-content" tabindex="-1">
+      <div class="m-topbar"><div class="sidebar-brand"><i class="fas fa-bolt" aria-hidden="true"></i><span class="brand-text">GAMET <b>PRO</b></span></div><div><button type="button" class="icon-btn" onclick="toggleTheme()" aria-label="Ganti mode terang / gelap"><i class="fas fa-moon theme-ic" aria-hidden="true"></i></button><button type="button" class="icon-btn" onclick="logout()" aria-label="Keluar"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></button></div></div>
+      <!-- BERANDA KHUSUS PETUGAS (COMMAND CENTER) -->
+      <section id="tab-petugas-home" class="tab-content hidden">
+        <div class="pt-cc-wrap">
+          <header class="pt-cc-header">
+            <p id="pt-greeting-banner" class="greeting-text">Selamat datang</p>
+            <h1>Command Center Petugas</h1>
+            <p class="pt-cc-subtitle">Ringkasan Work Order, Upload Foto Dokumentasi, Draft Offline, &amp; Progres Tindak Lanjut.</p>
+            <div class="pt-cc-actions">
+              <button type="button" id="pt-sync-btn" class="pt-sync-btn" onclick="loadPetugasHomeData(false)">
+                <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                <span>Sinkronisasi</span>
+              </button>
+              <span id="pt-load-status" class="pt-load-status" aria-live="polite">Menyiapkan data...</span>
+            </div>
+          </header>
+          <div class="pt-cc-grid">
+            <button type="button" class="pt-cc-card" onclick="openFormModal()">
+              <div class="pt-cc-top">
+                <i class="fas fa-camera pt-ic-blue" aria-hidden="true"></i>
+                <i class="fas fa-chevron-right pt-cc-arrow" aria-hidden="true"></i>
+              </div>
+              <strong class="pt-cc-title">Upload Foto WO</strong>
+              <span class="pt-cc-desc">Kamera &amp; Dokumentasi</span>
+            </button>
+            <button type="button" class="pt-cc-card" onclick="openWoTabWithView('BELUM')">
+              <div class="pt-cc-top">
+                <i class="fas fa-clock pt-ic-cyan" aria-hidden="true"></i>
+                <span id="pt-cnt-belum" class="pt-cc-val pt-c-cyan">0</span>
+              </div>
+              <strong class="pt-cc-title">Belum Foto &amp; FSO</strong>
+              <span class="pt-cc-desc">Belum upload &amp; belum FSO</span>
+            </button>
+            <button type="button" class="pt-cc-card" onclick="openWoTabWithView('SEDANG')">
+              <div class="pt-cc-top">
+                <i class="fas fa-hourglass-half pt-ic-amber" aria-hidden="true"></i>
+                <span id="pt-cnt-sedang" class="pt-cc-val pt-c-amber">0</span>
+              </div>
+              <strong class="pt-cc-title">Sudah Foto, Belum FSO</strong>
+              <span class="pt-cc-desc">Menunggu proses FSO</span>
+            </button>
+            <button type="button" class="pt-cc-card" onclick="openWoTabWithView('FSO_NO_FOTO')">
+              <div class="pt-cc-top">
+                <i class="fas fa-file-circle-check pt-ic-sky" aria-hidden="true"></i>
+                <span id="pt-cnt-fso-nofoto" class="pt-cc-val pt-c-sky">0</span>
+              </div>
+              <strong class="pt-cc-title">Sudah FSO, Belum Foto</strong>
+              <span class="pt-cc-desc">FSO selesai, perlu foto</span>
+            </button>
+            <button type="button" id="pt-card-sudah" class="pt-cc-card" onclick="openWoTabWithView('SUDAH')">
+              <div class="pt-cc-top">
+                <i class="fas fa-circle-check pt-ic-green" aria-hidden="true"></i>
+                <span id="pt-cnt-sudah" class="pt-cc-val pt-c-green">0</span>
+              </div>
+              <strong class="pt-cc-title">Sudah Foto &amp; FSO</strong>
+              <span class="pt-cc-desc">Foto lengkap &amp; FSO selesai</span>
+            </button>
+            <button type="button" class="pt-cc-card" onclick="openWoTabWithView('ALL')">
+              <div class="pt-cc-top">
+                <i class="fas fa-clipboard-list pt-ic-teal" aria-hidden="true"></i>
+                <span id="pt-cnt-total" class="pt-cc-val pt-c-teal">0</span>
+              </div>
+              <strong class="pt-cc-title">Daftar Semua WO</strong>
+              <span class="pt-cc-desc">Lihat seluruh tugas WO</span>
+            </button>
+            <button type="button" class="pt-cc-card" onclick="openWoBoardView()">
+              <div class="pt-cc-top">
+                <i class="fas fa-table-columns pt-ic-indigo" aria-hidden="true"></i>
+                <i class="fas fa-chevron-right pt-cc-arrow" aria-hidden="true"></i>
+              </div>
+              <strong class="pt-cc-title">Papan Tugas WO</strong>
+              <span class="pt-cc-desc">Tampilan papan status</span>
+            </button>
+            <button type="button" class="pt-cc-card" onclick="handlePetugasDraftCard()">
+              <div class="pt-cc-top">
+                <i class="fas fa-cloud-arrow-up pt-ic-violet" aria-hidden="true"></i>
+                <span id="pt-cnt-draft" class="pt-cc-val pt-c-violet">0</span>
+              </div>
+              <strong class="pt-cc-title">Draft Offline</strong>
+              <span class="pt-cc-desc">Upload antrian tersimpan</span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <!-- PROFIL PETUGAS (menu ke-3 pada navigasi bawah mobile) -->
+      <section id="tab-petugas-profil" class="tab-content hidden">
+        <div class="pt-profile-wrap">
+          <div class="card pt-profile-card">
+            <div class="pt-profile-avatar" id="pt-prof-avatar">P</div>
+            <h2 id="pt-prof-nama">-</h2>
+            <p class="subtitle" id="pt-prof-username">@-</p>
+            <span class="role-pill" id="pt-prof-role">Petugas</span>
+          </div>
+          <div class="card mt-1">
+            <h3><i class="fas fa-chart-simple" aria-hidden="true"></i> Ringkasan Tugas</h3>
+            <div class="pt-prof-stats">
+              <div><b id="pt-prof-total">0</b><span>Total WO</span></div>
+              <div><b id="pt-prof-belum">0</b><span>Belum Foto &amp; FSO</span></div>
+              <div><b id="pt-prof-sedang">0</b><span>Sudah Foto, Belum FSO</span></div>
+              <div><b id="pt-prof-draft">0</b><span>Draft Offline</span></div>
+            </div>
+          </div>
+          <div class="card mt-1">
+            <h3><i class="fas fa-gear" aria-hidden="true"></i> Pengaturan Akun</h3>
+            <button type="button" class="btn btn-outline btn-block mt-1" onclick="toggleTheme()">
+              <i class="fas fa-moon theme-ic" aria-hidden="true"></i> Ganti Mode Terang / Gelap
+            </button>
+            <button type="button" class="btn btn-outline btn-block mt-1" onclick="openDraftManager()">
+              <i class="fas fa-box-archive" aria-hidden="true"></i> Kelola Draft Tersimpan (<span id="pt-prof-draft-btn">0</span>)
+            </button>
+            <button type="button" class="btn btn-outline btn-block mt-1" onclick="loadPetugasHomeData(true)">
+              <i class="fas fa-sync-alt" aria-hidden="true"></i> Sinkronisasi Data
+            </button>
+            <button type="button" class="btn btn-danger btn-block mt-1" onclick="logout()">
+              <i class="fas fa-sign-out-alt" aria-hidden="true"></i> Keluar
+            </button>
+          </div>
+        </div>
+      </section>
+      <!-- MENU 1: DASHBOARD ANALITIK GAMET -->
+      <section id="tab-dashboard" class="tab-content active">
+        <header class="top-header">
+          <div>
+            <p id="greeting-banner" class="greeting-text">Selamat datang</p>
+            <h1>Dashboard Analitik GAMET</h1>
+            <p class="subtitle">Progres WO tersinkron otomatis dari status FSO di kolom <b>GAMET</b> &mdash; petugas cukup mengunggah foto dokumentasi</p>
+          </div>
+          <div class="header-actions">
+            <span id="dashboard-load-status" class="dashboard-load-status" aria-live="polite"><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Menyiapkan dashboard...</span>
+            <button type="button" class="btn btn-outline" onclick="loadDashboardAndGamet()">
+              <i class="fas fa-sync-alt" aria-hidden="true"></i> Refresh
+            </button>
+            <button type="button" class="btn btn-primary" onclick="openFormModal()">
+              <i class="fas fa-camera" aria-hidden="true"></i> Upload Foto WO
+            </button>
+          </div>
+        </header>
+        <div class="period-bar" id="pf-dash">
+          <span class="period-label"><i class="fas fa-calendar-days" aria-hidden="true"></i> Periode Planning</span>
+          <button type="button" class="drp-trigger" id="pf-dash-trigger" onclick="openPeriodPicker('dash', this)" aria-haspopup="dialog" aria-expanded="false">
+            <span class="drp-trigger-text is-placeholder" id="pf-dash-trigger-text">Pilih tanggal / rentang</span>
+            <i class="fas fa-calendar-days" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetPeriodFilter()"><i class="fas fa-rotate-left" aria-hidden="true"></i> Reset</button>
+          <span id="pf-dash-info" class="period-info">Periode: Semua periode</span>
+        </div>
+        <div id="dash-fso-sync-bar" class="dash-fso-bar hidden" role="status" aria-live="polite">
+          <div class="dash-fso-main">
+            <span id="dash-fso-dot" class="dash-fso-dot" aria-hidden="true"></span>
+            <span id="dash-fso-text" class="dash-fso-text">Memuat status sinkronisasi FSO...</span>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm dash-fso-btn" onclick="runFsoPeriodicNowFromForm_()">
+            <i class="fas fa-rotate" aria-hidden="true"></i> Sync FSO
+          </button>
+        </div>
+        <div id="my-tasks" class="card hidden" style="margin-bottom:1rem;">
+          <h3><i class="fas fa-list-check" aria-hidden="true"></i> Tugas Saya</h3>
+          <p class="subtitle">Prioritas: WO yang dokumentasi fotonya belum lengkap</p>
+          <div class="mt-list mt-1"></div>
+        </div>
+        <div class="dx-hero">
+          <div class="dx-hero-main">
+            <div id="d-ring" class="dx-ring"><span id="d-pct">0%</span></div>
+            <div class="dx-hero-text">
+              <small>Progres Penyelesaian WO &bull; sinkron FSO</small>
+              <h2><span id="d-selesai">0</span> dari <span id="d-total">0</span> WO selesai</h2>
+              <div class="progress-track"><div id="d-bar" class="progress-fill" style="width:0%"></div></div>
+              <p><i class="fas fa-circle live-dot" aria-hidden="true"></i><span id="d-updated">Memuat data...</span> &bull; cache aktif (klik Refresh untuk sinkron)</p>
+            </div>
+          </div>
+          <div class="dx-kpis">
+            <button type="button" class="dx-kpi" style="--c:#7c3aed" onclick="openWoTabWithView('ALL')">
+              <span>Dokumentasi Lengkap</span><h3 id="k-foto">0%</h3>
+              <small id="k-foto-sub">-</small>
+            </button>
+            <button type="button" class="dx-kpi" style="--c:#0ea5e9" onclick="openWoTabWithView('PROSES')">
+              <span>Perlu Upload Foto</span><h3 id="k-perlu">0</h3>
+              <small id="k-perlu-sub">-</small>
+            </button>
+            <button type="button" class="dx-kpi" style="--c:#3b5bfd" onclick="openWoTabWithView('PROSES')">
+              <span>Dalam Tindak Lanjut</span><h3 id="k-proses">0</h3>
+              <small>Diproses di FSO</small>
+            </button>
+            <button type="button" class="dx-kpi" style="--c:#dc2626" onclick="openWoTabWithView('PROSES')">
+              <span>Tunda / Ditolak</span><h3 id="k-masalah">0</h3>
+              <small>Perlu ditindaklanjuti</small>
+            </button>
+          </div>
+        </div>
+        <div class="dx-row dx-r-21">
+          <div class="card">
+            <div class="analytics-header">
+              <div><h3><i class="fas fa-chart-line" aria-hidden="true"></i> Tren Upload Dokumentasi</h3>
+              <p class="subtitle" id="k-delta">Jumlah WO yang didokumentasikan per hari</p></div>
+              <div class="dx-seg" id="trend-seg">
+                <button type="button" onclick="setTrendRange(7)">7H</button>
+                <button type="button" class="on" onclick="setTrendRange(30)">30H</button>
+                <button type="button" onclick="setTrendRange(90)">90H</button>
+              </div>
+            </div>
+            <div class="dx-chart mt-1"><canvas id="ch-trend"></canvas></div>
+          </div>
+          <div class="card">
+            <h3><i class="fas fa-chart-pie" aria-hidden="true"></i> Posisi Status FSO</h3>
+            <p class="subtitle">Sebaran seluruh WO</p>
+            <div class="dx-chart mt-1"><canvas id="ch-cat"></canvas></div>
+          </div>
+        </div>
+        <div class="dx-row dx-r-21">
+          <div class="card">
+            <div class="analytics-header">
+              <div><h3><i class="fas fa-map-location-dot" aria-hidden="true"></i> Peta Sebaran WO</h3>
+              <p class="subtitle">Titik GPS dari MASTER_PELANGGAN, warna mengikuti status FSO</p></div>
+              <button type="button" id="btn-toggle-map-drag" class="btn btn-outline btn-sm hidden" onclick="toggleDashMapDrag()">
+                <i class="fas fa-hand" aria-hidden="true"></i> Geser Peta
+              </button>
+            </div>
+            <div id="wo-map" class="dx-map mt-1"></div>
+            <div class="dx-legend" id="map-legend"></div>
+          </div>
+          <div class="card">
+            <h3><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Upload Terbaru</h3>
+            <div id="dx-feed" class="mt-1"></div>
+          </div>
+        </div>
+        <div class="dx-row dx-r-21">
+          <div id="card-ranking" class="card">
+            <h3><i class="fas fa-ranking-star" aria-hidden="true"></i> Kinerja Petugas</h3>
+            <div class="table-responsive mt-1">
+              <table>
+                <thead><tr><th>#</th><th>PETUGAS</th><th>WO</th><th>SELESAI</th><th>PROSES</th><th>TUNDA</th><th>FOTO LENGKAP</th><th>PROGRES</th></tr></thead>
+                <tbody id="dx-petugas-body"><tr><td colspan="8" class="text-center">Memuat...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h3><i class="fas fa-bell" aria-hidden="true"></i> Perlu Perhatian</h3>
+            <div id="dx-alerts" class="mt-1"></div>
+          </div>
+        </div>
+      </section>
+      <!-- MENU 2 (KHUSUS ADMIN): RENCANAKAN WO (PLANNING WO → GAMET) -->
+      <section id="tab-planning" class="tab-content hidden">
+        <header class="top-header">
+          <div>
+            <h1>Rencanakan WO (Planning WO)</h1>
+            <p class="subtitle">Input WO manual, upload CSV, atau isi langsung sheet staging <b>WO</b>. Semua WO dipindahkan ke <b>GAMET</b> (1 WO = 1 baris, kunci <b>Nomor Agenda</b>) dan diarsipkan ke <b>WO_ARSIP</b>.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-secondary" onclick="syncWoSheetNow()">
+              <i class="fas fa-sync" aria-hidden="true"></i> Sinkronkan WO → GAMET
+            </button>
+            <button type="button" class="btn btn-outline" onclick="loadWoOnly()">
+              <i class="fas fa-redo" aria-hidden="true"></i> Muat Ulang WO
+            </button>
+          </div>
+        </header>
+        <div class="admin-grid">
+          <div class="card">
+            <h3><i class="fas fa-plus-circle" aria-hidden="true"></i> Tambah Planning WO Manual</h3>
+            <form id="form-wo-manual" class="mt-1">
+              <div class="form-group">
+                <label for="wo-agenda">Nomor Agenda (kunci unik WO)</label>
+                <input type="text" id="wo-agenda" placeholder="Nomor Agenda WO" required>
+              </div>
+              <div class="form-group">
+                <label for="wo-idpel">IDPEL *</label>
+                <input type="text" id="wo-idpel" placeholder="Masukkan IDPEL" inputmode="numeric" required>
+              </div>
+              <div class="form-group">
+                <label for="wo-petugas">Petugas Pelaksana *</label>
+                <select id="wo-petugas" required></select>
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <i class="fas fa-paper-plane" aria-hidden="true"></i> Simpan Planning WO
+              </button>
+            </form>
+          </div>
+          <div class="card">
+            <h3><i class="fas fa-file-csv" aria-hidden="true"></i> Upload Planning WO Kolektif (CSV)</h3>
+            <p class="subtitle mt-1">Urutan kolom CSV: <code>nomor_agenda,idpel,nomor_meter,tarif,daya,alamat,petugas,nomor_meter_baru</code>. Nomor Agenda wajib unik; baris duplikat/tanpa Nomor Agenda akan dilewati.</p>
+            <div class="mt-1">
+              <button type="button" class="btn btn-outline btn-sm" onclick="downloadWoTemplateCsv()">
+                <i class="fas fa-download" aria-hidden="true"></i> Download Template CSV
+              </button>
+            </div>
+            <form id="form-wo-csv" class="mt-1">
+              <div class="form-group">
+                <label for="wo-csv-file">Pilih File CSV *</label>
+                <input type="file" id="wo-csv-file" accept=".csv,text/csv" required>
+              </div>
+              <button type="submit" class="btn btn-secondary">
+                <i class="fas fa-upload" aria-hidden="true"></i> Proses &amp; Import CSV
+              </button>
+            </form>
+          </div>
+          <div class="card">
+            <h3><i class="fas fa-database" aria-hidden="true"></i> Migrasi Otomatis Sheet "WO" → GAMET</h3>
+            <p class="subtitle mt-1">
+              Jika Anda mengedit atau menambah baris langsung pada sheet staging <b>WO</b>, migrasi berjalan <b>otomatis saat Administrator membuka/memuat ulang aplikasi</b>. Kolom kosong dilengkapi dari <b>MASTER_PELANGGAN</b> &amp; status FSO di <b>GAMET</b>, baris WO dipindahkan ke <b>GAMET</b>, lalu staging <b>WO</b> dikosongkan dan riwayatnya dicatat di <b>WO_ARSIP</b>.
+            </p>
+            <button type="button" class="btn btn-secondary btn-block mt-1" onclick="syncWoSheetNow()">
+              <i class="fas fa-sync" aria-hidden="true"></i> Periksa &amp; Migrasi Sheet WO Sekarang
+            </button>
+            <button type="button" class="btn btn-outline btn-block mt-1" onclick="openWoTabWithView('PROSES')">
+              <i class="fas fa-clipboard-list" aria-hidden="true"></i> Buka Daftar Work Order (WO)
+            </button>
+          </div>
+        </div>
+      </section>
+      <!-- MENU 3: WORK ORDER (WO) — TAMPILAN RINGKAS & RAMAH LAPANGAN -->
+      <section id="tab-wo" class="tab-content hidden">
+        <header class="top-header wo-top-header">
+          <div>
+            <h1>Work Order (WO)</h1>
+            <p id="wo-subtitle" class="subtitle wo-hide-sm">Verifikasi status <b>FSO</b> lewat tombol <b>Sync</b> sebelum upload foto atau simpan draft.</p>
+          </div>
+          <div class="header-actions wo-header-actions">
+            <button type="button" class="btn btn-primary btn-sm hidden" onclick="uploadAllSavedDrafts()" id="btn-upload-drafts" disabled>
+              <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> Upload Draft (<span id="draft-count">0</span>)
+            </button>
+            <button type="button" class="btn btn-outline btn-sm hidden" onclick="openDraftManager()" id="btn-manage-drafts">
+              <i class="fas fa-box-archive" aria-hidden="true"></i> Draft
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadWoOnly(true, true)" aria-label="Refresh WO">
+              <i class="fas fa-sync-alt" aria-hidden="true"></i> <span class="wo-hide-xs">Refresh</span>
+            </button>
+            <div class="dx-seg" id="wo-view-seg">
+              <button type="button" class="on" data-v="TABLE" onclick="setWoView('TABLE')"><i class="fas fa-list" aria-hidden="true"></i> Daftar</button>
+              <button type="button" data-v="BOARD" onclick="setWoView('BOARD')"><i class="fas fa-table-columns" aria-hidden="true"></i> Papan</button>
+            </div>
+            <button type="button" id="btn-wo-export" class="btn btn-outline btn-sm" onclick="exportTableCsv('wo-tbody','work_order')"><i class="fas fa-file-excel" aria-hidden="true"></i> Ekspor</button>
+            <span id="wo-load-status" class="wo-load-status" role="status" aria-live="polite"><i class="fas fa-circle-check" aria-hidden="true"></i> Siap</span>
+            <button type="button" id="btn-delete-selected-wo" class="btn btn-danger btn-sm hidden" onclick="handleDeleteSelectedWo()">
+              <i class="fas fa-ban" aria-hidden="true"></i> Batalkan (<span id="selected-wo-count">0</span>)
+            </button>
+            <button type="button" id="btn-hapus-selected-wo" class="btn btn-danger btn-sm hidden" onclick="handleHapusWoSelected()">
+              <i class="fas fa-trash" aria-hidden="true"></i> Hapus (<span id="selected-wo-hapus-count">0</span>)
+            </button>
+          </div>
+        </header>
+        <!-- CHIP / KARTU REKAP STATUS RINGKAS (4 KATEGORI: SEMUA, FSO BELUM, FSO SUDAH, SELESAI) -->
+        <div class="wo-recap-grid wo-recap-grid-4 wo-recap-compact">
+          <button type="button" id="rekap-wo-semua" class="wo-ind ind-slate" onclick="setActiveWoBucket('ALL')">
+            <div class="wo-ind-row">
+              <span class="wo-ind-ic"><i class="fas fa-layer-group" aria-hidden="true"></i></span>
+              <span class="wo-ind-title">Semua WO</span>
+              <span class="wo-ind-num" id="wo-count-total">0</span>
+            </div>
+            <div class="wo-ind-bar"><span style="width:100%"></span></div>
+          </button>
+          <button type="button" id="rekap-wo-fso-belum" class="wo-ind ind-amber active-rekap" onclick="setActiveWoBucket('FSO_BELUM_PROSES')">
+            <div class="wo-ind-row">
+              <span class="wo-ind-ic"><i class="fas fa-hourglass-half" aria-hidden="true"></i></span>
+              <span class="wo-ind-title">FSO Belum</span>
+              <span class="wo-ind-num" id="wo-count-fso-belum">0</span>
+            </div>
+            <div class="wo-ind-bar"><span id="wo-bar-fso-belum" style="width:0%"></span></div>
+          </button>
+          <button type="button" id="rekap-wo-fso-sudah" class="wo-ind ind-blue" onclick="setActiveWoBucket('FSO_NO_FOTO')">
+            <div class="wo-ind-row">
+              <span class="wo-ind-ic"><i class="fas fa-file-circle-check" aria-hidden="true"></i></span>
+              <span class="wo-ind-title">FSO Sudah</span>
+              <span class="wo-ind-num" id="wo-count-fso-sudah">0</span>
+            </div>
+            <div class="wo-ind-bar"><span id="wo-bar-fso-sudah" style="width:0%"></span></div>
+          </button>
+          <button type="button" id="rekap-wo-sudah" class="wo-ind ind-emerald" onclick="setActiveWoBucket('SELESAI')">
+            <div class="wo-ind-row">
+              <span class="wo-ind-ic"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+              <span class="wo-ind-title">Selesai</span>
+              <span class="wo-ind-num" id="wo-count-selesai">0</span>
+            </div>
+            <div class="wo-ind-bar"><span id="wo-bar-sudah" style="width:0%"></span></div>
+          </button>
+        </div>
+        <!-- BAR PENCARIAN RINGKAS + TOMBOL FILTER -->
+        <div class="wo-search-bar">
+          <div class="wo-search-input-wrap">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="text" id="wo-search-input" placeholder="Cari Agenda, IDPEL, Nama, Meter..." oninput="renderActiveWoTable()" aria-label="Cari Work Order">
+            <button type="button" id="btn-wo-clear-filter" class="wo-clear-filter hidden" onclick="clearWoFilters()" aria-label="Hapus semua filter" title="Hapus semua filter"><span aria-hidden="true">&times;</span></button>
+          </div>
+          <button type="button" id="btn-wo-filter-toggle" class="btn btn-outline btn-sm wo-filter-toggle" onclick="toggleWoFilterDrawer()" aria-expanded="false" aria-controls="wo-filter-drawer">
+            <i class="fas fa-sliders" aria-hidden="true"></i> Filter
+          </button>
+        </div>
+        <div id="wo-filter-drawer" class="wo-filter-drawer hidden">
+          <div class="period-bar" id="pf-wo" style="margin-bottom:.6rem;">
+            <span class="period-label"><i class="fas fa-calendar-days" aria-hidden="true"></i> Periode</span>
+            <button type="button" class="drp-trigger" id="pf-wo-trigger" onclick="openPeriodPicker('wo', this)" aria-haspopup="dialog" aria-expanded="false">
+              <span class="drp-trigger-text is-placeholder" id="pf-wo-trigger-text">Pilih tanggal / rentang</span>
+              <i class="fas fa-calendar-days" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="resetPeriodFilter()"><i class="fas fa-rotate-left" aria-hidden="true"></i> Reset</button>
+            <span id="pf-wo-info" class="period-info">Semua periode</span>
+          </div>
+          <div class="wo-controls">
+            <select id="wo-fso-filter" onchange="renderActiveWoTable()" aria-label="Filter status FSO">
+              <option value="ALL">Semua Status FSO</option>
+              <option value="FSO_SELESAI">FSO: Selesai</option>
+              <option value="FSO_MENUNGGU">FSO: Proses / Menunggu</option>
+              <option value="FSO_BELUM">FSO: Belum Selesai / Bermasalah</option>
+            </select>
+            <select id="wo-sort-select" onchange="renderActiveWoTable()" aria-label="Urutkan Work Order">
+              <option value="NEWEST">Urut: Terbaru</option>
+              <option value="AGENDA_ASC">Nomor Agenda (A-Z)</option>
+              <option value="IDPEL_ASC">IDPEL (A-Z)</option>
+              <option value="PETUGAS_ASC">Petugas (A-Z)</option>
+              <option value="FSO_STATUS">Status FSO (A-Z)</option>
+            </select>
+          </div>
+        </div>
+        <div id="wo-board" class="kanban hidden"></div>
+        <div id="wo-table-card" class="card wo-list-card">
+          <div class="table-toolbar wo-list-head">
+            <div>
+              <h3 id="wo-active-heading"><i class="fas fa-hourglass-start" style="color:#d97706;"></i> Daftar Work Order Dalam Tindak Lanjut</h3>
+              <p id="wo-active-desc" class="subtitle">Menampilkan WO yang belum selesai pada status FSO</p>
+            </div>
+          </div>
+          <!-- DAFTAR KARTU RINGKAS KHUSUS MOBILE -->
+          <div id="wo-mobile-list" class="wo-mobile-list"></div>
+          <!-- TABEL RINGKAS 6-7 KOLOM KHUSUS PC -->
+          <div class="table-responsive wo-desktop-table">
+            <table>
+              <thead>
+                <tr>
+                  <th id="th-wo-check" class="hidden" style="width:36px; text-align:center;">
+                    <input type="checkbox" id="wo-check-all" onchange="toggleSelectAllWo(this)" style="width:16px; height:16px; cursor:pointer;" aria-label="Pilih semua Work Order">
+                  </th>
+                  <th>AGENDA &amp; IDPEL</th>
+                  <th>PELANGGAN &amp; ALAMAT</th>
+                  <th>METER &amp; TARIF</th>
+                  <th id="th-wo-petugas">PETUGAS</th>
+                  <th class="text-center">STATUS</th>
+                  <th>AKSI</th>
+                </tr>
+              </thead>
+              <tbody id="wo-tbody">
+                <tr><td colspan="7" class="text-center">Memuat data Work Order...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <!-- MENU 4 (KHUSUS ADMIN): MENU ADMINISTRATOR -->
+      <section id="tab-admin" class="tab-content hidden">
+        <header class="top-header adm-top-header">
+          <div>
+            <h1>Panel Administrator</h1>
+            <p class="subtitle">Monitor sambungan FSO, akun petugas, dan <b>MASTER_PELANGGAN</b></p>
+          </div>
+        </header>
+
+        <!-- KARTU KESEHATAN SAMBUNGAN 4-NODE PIPELINE (RINGKAS & INTERAKTIF) -->
+        <div class="card adm-conn-card" id="admin-connectivity-card">
+          <div class="adm-conn-bar">
+            <div class="adm-conn-summary">
+              <span id="fso-overall-pill" class="adm-status-pill is-unknown">
+                <span class="adm-pulse-dot" aria-hidden="true"></span>
+                <span id="fso-overall-text">Memuat status...</span>
+              </span>
+              <span id="fso-hb-age-live" class="adm-hb-age" title="Umur heartbeat terakhir dari PC lokal"></span>
+              <span id="fso-url-chip-wrap" class="adm-url-wrap"></span>
+            </div>
+            <div class="adm-conn-actions">
+              <button type="button" id="btn-fso-check-conn" class="btn btn-outline btn-sm" onclick="runFsoConnectivityCheck_()">
+                <i class="fas fa-stethoscope" aria-hidden="true"></i> <span>Cek Sambungan</span>
+              </button>
+              <button type="button" id="btn-fso-manual-sync" class="btn btn-primary btn-sm" onclick="runFsoPeriodicNowFromForm_()">
+                <i class="fas fa-rotate" aria-hidden="true"></i> <span>Sinkron Manual</span>
+              </button>
+            </div>
+          </div>
+          <div id="fso-connectivity-box" aria-live="polite">
+            <span class="subtitle">Memuat jalur sambungan PC lokal &amp; tunnel...</span>
+          </div>
+        </div>
+
+        <!-- SUB-TAB PILLS (3 MENU INTERAKTIF) -->
+        <div class="adm-subtabs" id="admin-subtabs" role="tablist" aria-label="Kategori Panel Administrator">
+          <button type="button" class="adm-subtab is-active" role="tab" aria-selected="true" data-admtab="fso" onclick="switchAdminSubTab('fso')">
+            <i class="fas fa-plug" aria-hidden="true"></i>
+            <span>FSO &amp; Jadwal</span>
+          </button>
+          <button type="button" class="adm-subtab" role="tab" aria-selected="false" data-admtab="users" onclick="switchAdminSubTab('users')">
+            <i class="fas fa-users" aria-hidden="true"></i>
+            <span>Pengguna</span>
+            <span id="admin-user-count" class="adm-tab-badge">0</span>
+          </button>
+          <button type="button" class="adm-subtab" role="tab" aria-selected="false" data-admtab="master" onclick="switchAdminSubTab('master')">
+            <i class="fas fa-database" aria-hidden="true"></i>
+            <span>Master Pelanggan</span>
+            <span id="admin-master-count" class="adm-tab-badge">0</span>
+          </button>
+        </div>
+
+        <!-- SUB-PANEL 1: FSO & JADWAL -->
+        <div id="adm-pane-fso" class="adm-pane" role="tabpanel">
+          <div class="adm-fso-grid">
+            <div class="card adm-fso-card">
+              <div class="adm-card-head">
+                <div>
+                  <h3><i class="fas fa-chart-line" aria-hidden="true"></i> Progres &amp; Jadwal Sinkronisasi</h3>
+                  <p class="subtitle">Otomatis via poller PC lokal (jam kerja 05:00–22:00 WIB)</p>
+                </div>
+                <span id="fso-work-window-pill" class="adm-mini-pill">05:00–22:00 WIB</span>
+              </div>
+              <div id="fso-sync-progress-box" class="adm-sync-progress"></div>
+              <div class="adm-sched-wrap">
+                <div class="adm-sched-head">
+                  <span>Jadwal Harian (6 Slot)</span>
+                  <span id="fso-next-slot-label" class="subtitle"></span>
+                </div>
+                <div id="fso-schedule-chips" class="adm-slot-chips"></div>
+              </div>
+              <div id="fso-poller-live-box" class="adm-live-notice hidden"></div>
+            </div>
+
+            <div class="card adm-fso-card">
+              <div class="adm-card-head">
+                <div>
+                  <h3><i class="fas fa-sliders" aria-hidden="true"></i> Kontrol &amp; Kredensial FSO</h3>
+                  <p class="subtitle">Atur penerimaan data poller dan akun autentikasi FSO</p>
+                </div>
+              </div>
+
+              <label class="adm-toggle-row" for="fso-cfg-enabled">
+                <span class="adm-toggle-copy">
+                  <b>Terima Sinkronisasi FSO</b>
+                  <small>Jika nonaktif, event &amp; sinkron manual dari PC lokal tidak diterapkan ke sheet GAMET.</small>
+                </span>
+                <span class="adm-switch">
+                  <input type="checkbox" id="fso-cfg-enabled" onchange="onFsoEnabledToggle_(this)">
+                  <span class="adm-switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <p id="fso-cfg-status" class="adm-cfg-status" role="status" aria-live="polite"></p>
+
+              <details id="fso-cred-details" class="adm-cred-details">
+                <summary>
+                  <span><i class="fas fa-key" aria-hidden="true"></i> Ubah Kredensial Poller FSO</span>
+                  <span id="fso-cred-user-chip" class="adm-mini-pill">Belum diatur</span>
+                </summary>
+                <form id="form-fso-config" class="adm-cred-form">
+                  <div class="form-group">
+                    <label for="fso-cfg-username">Username FSO (Autentikasi Poller)</label>
+                    <input type="text" id="fso-cfg-username" autocomplete="off" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="fso-cfg-password">Password FSO (Autentikasi Poller)</label>
+                    <input type="password" id="fso-cfg-password" autocomplete="new-password" placeholder="Masukkan password FSO">
+                    <small class="subtitle">Harus sama dengan FSO_USERNAME &amp; FSO_PASSWORD di file FSO/.env pada PC lokal.</small>
+                  </div>
+                  <button type="submit" class="btn btn-primary" style="width:100%;">
+                    <i class="fas fa-floppy-disk" aria-hidden="true"></i> Simpan Kredensial
+                  </button>
+                </form>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-PANEL 2: PENGGUNA -->
+        <div id="adm-pane-users" class="adm-pane hidden" role="tabpanel">
+          <div class="card">
+            <div class="adm-toolbar">
+              <div class="adm-search-box">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" id="admin-user-search" placeholder="Cari nama atau username..." autocomplete="off" oninput="renderFilteredAdminUsers_()">
+              </div>
+              <div class="adm-filter-chips" id="admin-user-role-chips" role="group" aria-label="Filter role akun">
+                <button type="button" class="adm-chip is-active" data-role="ALL" onclick="setAdminUserRoleFilter_('ALL')">Semua</button>
+                <button type="button" class="adm-chip" data-role="Administrator" onclick="setAdminUserRoleFilter_('Administrator')">Administrator</button>
+                <button type="button" class="adm-chip" data-role="Petugas" onclick="setAdminUserRoleFilter_('Petugas')">Petugas</button>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm adm-add-btn" onclick="openAdminModal('modal-add-user')">
+                <i class="fas fa-user-plus" aria-hidden="true"></i> Tambah Akun
+              </button>
+            </div>
+            <div id="admin-user-hint" class="adm-list-hint"></div>
+            <ul id="admin-user-list" class="adm-entity-list"></ul>
+          </div>
+        </div>
+
+        <!-- SUB-PANEL 3: MASTER PELANGGAN -->
+        <div id="adm-pane-master" class="adm-pane hidden" role="tabpanel">
+          <div class="card">
+            <div class="adm-toolbar">
+              <div class="adm-search-box">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" id="admin-master-search" placeholder="Cari IDPEL, nama, nomor meter, atau alamat..." autocomplete="off" oninput="renderFilteredAdminMasters_()">
+              </div>
+              <button type="button" class="btn btn-primary btn-sm adm-add-btn" onclick="openAdminModal('modal-add-master')">
+                <i class="fas fa-plus" aria-hidden="true"></i> Tambah IDPEL
+              </button>
+            </div>
+            <div id="admin-master-hint" class="adm-list-hint"></div>
+            <ul id="admin-master-list" class="adm-entity-list"></ul>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- NAVIGASI BAWAH KHUSUS PETUGAS (MOBILE): 3 MENU -->
+    <nav id="petugas-bnav" class="petugas-bnav hidden" aria-label="Menu Petugas">
+      <button type="button" class="pt-bnav-item active" data-ptnav="home" onclick="openPetugasHome()">
+        <i class="fas fa-house" aria-hidden="true"></i>
+        <span>Beranda</span>
+      </button>
+      <button type="button" class="pt-bnav-item" data-ptnav="tugas" onclick="openPetugasTugas()">
+        <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+        <span>Tugas</span>
+      </button>
+      <button type="button" class="pt-bnav-item" data-ptnav="profil" onclick="openPetugasProfil()">
+        <i class="fas fa-user-circle" aria-hidden="true"></i>
+        <span>Profil Petugas</span>
+      </button>
+    </nav>
+    <div id="bg-upload-panel" class="bg-upload-panel hidden" role="status" aria-live="polite">
+      <div class="bg-upload-head">
+        <b><i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> Upload Draft WO</b>
+        <span id="bg-upload-state">Menunggu</span>
+      </div>
+      <div class="bg-upload-track"><div id="bg-upload-fill" class="bg-upload-fill" style="width:0%"></div></div>
+      <div class="bg-upload-meta"><span id="bg-upload-detail">0/0 WO</span><span id="bg-upload-result">Berhasil 0 • Gagal 0</span></div>
+      <button type="button" class="bg-upload-dismiss" onclick="dismissUploadProgress()" aria-label="Tutup progres">Tutup</button>
+    </div>
+    <button type="button" class="fab" onclick="openFormModal()" aria-label="Upload Foto WO"><i class="fas fa-camera" aria-hidden="true"></i></button>
+  </div>
+  <!-- MODAL GALERI FOTO DOKUMENTASI WO -->
+  <div id="wo-photo-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="wo-photo-title">
+    <div class="modal-content wo-photo-modal-content">
+      <div class="modal-header">
+        <div>
+          <h3 id="wo-photo-title"><i class="fas fa-images" aria-hidden="true"></i> Foto Dokumentasi WO</h3>
+          <p id="wo-photo-subtitle" class="subtitle"></p>
+          <p class="wo-photo-tip"><i class="fas fa-magnifying-glass-plus" aria-hidden="true"></i> Arahkan kursor pada foto untuk zoom &bull; Scroll untuk atur pembesaran &bull; Klik foto untuk layar penuh</p>
+        </div>
+        <button type="button" class="close-btn" onclick="closeWoPhotos()" aria-label="Tutup galeri foto">&times;</button>
+      </div>
+      <div id="wo-photo-gallery" class="wo-photo-gallery" aria-live="polite"></div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeWoPhotos()">Tutup</button></div>
+    </div>
+  </div>
+  <!-- MODAL EDIT WO SIMPEL (7 KOLOM) -->
+  <div id="wo-edit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="wo-edit-title">
+    <div class="modal-content" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 id="wo-edit-title">Edit WO</h3>
+        <button type="button" class="close-btn" onclick="closeWoEditModal()" aria-label="Tutup form edit WO">&times;</button>
+      </div>
+      <form id="wo-edit-form">
+        <input type="hidden" id="edit-wo-row-index">
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="edit-wo-agenda">Nomor Agenda</label>
+            <input type="text" id="edit-wo-agenda">
+          </div>
+          <div class="form-group flex-1">
+            <label for="edit-wo-idpel">IDPEL *</label>
+            <input type="text" id="edit-wo-idpel" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="edit-wo-meter">Nomor Meter</label>
+            <input type="text" id="edit-wo-meter">
+          </div>
+          <div class="form-group flex-1">
+            <label for="edit-wo-meter-baru">Nomor Meter Baru</label>
+            <input type="text" id="edit-wo-meter-baru">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="edit-wo-tarif">Tarif</label>
+            <input type="text" id="edit-wo-tarif">
+          </div>
+          <div class="form-group flex-1">
+            <label for="edit-wo-daya">Daya</label>
+            <input type="text" id="edit-wo-daya">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="edit-wo-alamat">Alamat</label>
+          <input type="text" id="edit-wo-alamat">
+        </div>
+        <div class="form-group">
+          <label for="edit-wo-petugas">Nama Petugas *</label>
+          <select id="edit-wo-petugas" required></select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeWoEditModal()">Batal</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save" aria-hidden="true"></i> Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL TAMBAH / EDIT DATA GAMET (RINGKAS 2 LANGKAH) -->
+  <div id="gamet-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-content gamet-modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-title"><i class="fas fa-camera" aria-hidden="true"></i> Isi &amp; Upload WO</h3>
+        <button type="button" class="close-btn" onclick="closeFormModal()" aria-label="Tutup form upload foto">&times;</button>
+      </div>
+      <form id="gamet-form" class="gamet-form-layout">
+        <div class="gamet-form-body">
+          <input type="hidden" id="f-idpel">
+          <div id="f-picker" class="form-group">
+            <label for="f-wo-search">Pilih Work Order *</label>
+            <input type="text" id="f-wo-search" list="f-wo-list" placeholder="Ketik IDPEL / Nama / No. Agenda" autocomplete="off" oninput="onWoSearch()">
+            <datalist id="f-wo-list"></datalist>
+          </div>
+          <div id="f-info" class="wo-info wo-info-compact hidden">
+            <div class="wo-info-head">
+              <div class="wo-info-title">
+                <b id="i-nama">-</b>
+                <small id="i-sub">-</small>
+              </div>
+              <span id="i-fso" class="status-pill">-</span>
+            </div>
+            <div class="wo-info-addr-row">
+              <p id="i-alamat" class="subtitle"></p>
+              <span id="i-gps-inline"></span>
+            </div>
+            <details id="f-wo-details" class="wo-detail-toggle">
+              <summary><i class="fas fa-circle-info" aria-hidden="true"></i> Lihat detail meter, gardu &amp; GPS</summary>
+              <div class="wo-info-grid">
+                <div><span>Nomor Meter</span><b id="i-meter">-</b></div>
+                <div><span>No. Meter Baru</span><b id="i-meter-baru">-</b></div>
+                <div><span>Tarif / Daya</span><b id="i-tarif">-</b></div>
+                <div><span>KD Gardu</span><b id="i-gardu">-</b></div>
+                <div><span>No. JTR</span><b id="i-jtr">-</b></div>
+                <div class="wide"><span>Titik GPS</span><b id="i-gps">-</b></div>
+              </div>
+              <p id="i-ket" class="subtitle" style="margin-top:.45rem;"></p>
+            </details>
+          </div>
+          <!-- LANGKAH 1: VERIFIKASI STATUS FSO -->
+          <div id="fso-step-card" class="upload-step-card hidden">
+            <div class="upload-step-head">
+              <span class="step-num">1</span>
+              <strong>Verifikasi Status FSO</strong>
+            </div>
+            <div class="fso-sync-row">
+              <button type="button" id="btn-sync-fso" class="btn btn-primary btn-sm" onclick="syncFsoForUpload()">
+                <i class="fas fa-rotate" aria-hidden="true"></i> Sync Status FSO
+              </button>
+              <small id="i-fso-note" class="fso-sync-note">Tekan Sync untuk mengecek apakah FSO Nomor Agenda ini sudah selesai.</small>
+            </div>
+          </div>
+          <!-- LANGKAH 2: ISI STAND CABUT & 3 FOTO -->
+          <div id="f-upload-step" class="upload-step-card is-locked">
+            <div class="upload-step-head">
+              <span class="step-num">2</span>
+              <strong>Stand Cabut &amp; Foto Dokumentasi</strong>
+              <span id="f-step2-badge" class="step-lock-pill"><i class="fas fa-lock" aria-hidden="true"></i> Sync dulu</span>
+            </div>
+            <div class="form-group" id="f-stand-wrap" style="margin-bottom:.75rem;">
+              <label for="f-stand-cabut">Stand Cabut *</label>
+              <input type="number" id="f-stand-cabut" inputmode="decimal" min="0" step="any" placeholder="Contoh: 12345.6" required>
+            </div>
+            <div class="photo-grid photo-grid-compact">
+              <label class="photo-tile" id="tile-sebelum">
+                <div class="pv" id="pv-sebelum"><i class="fas fa-camera" aria-hidden="true"></i></div>
+                <span>Sebelum</span>
+                <input type="file" id="f-foto-sebelum" accept="image/*" capture="environment" onchange="previewFoto(this,'sebelum')">
+              </label>
+              <label class="photo-tile" id="tile-sesudah">
+                <div class="pv" id="pv-sesudah"><i class="fas fa-camera" aria-hidden="true"></i></div>
+                <span>Sesudah</span>
+                <input type="file" id="f-foto-sesudah" accept="image/*" capture="environment" onchange="previewFoto(this,'sesudah')">
+              </label>
+              <label class="photo-tile" id="tile-persil">
+                <div class="pv" id="pv-persil"><i class="fas fa-camera" aria-hidden="true"></i></div>
+                <span>Persil</span>
+                <input type="file" id="f-foto-persil" accept="image/*" capture="environment" onchange="previewFoto(this,'persil')">
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer gamet-sticky-footer">
+          <button type="button" class="btn btn-outline" onclick="closeFormModal()">Batal</button>
+          <button type="button" class="btn btn-outline" onclick="saveCurrentWoDraft()"><i class="fas fa-floppy-disk" aria-hidden="true"></i> Simpan Draft</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> Upload Foto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL KELOLA / HAPUS DRAFT TERSIMPAN DI BROWSER (IndexedDB) -->
+  <div id="draft-mgr-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="draft-mgr-title">
+    <div class="modal-content draft-mgr-content">
+      <div class="modal-header">
+        <div>
+          <h3 id="draft-mgr-title"><i class="fas fa-box-archive" aria-hidden="true"></i> Kelola Draft Tersimpan</h3>
+          <p class="subtitle">Draft foto disimpan di penyimpanan browser perangkat ini (IndexedDB), bukan di server.</p>
+        </div>
+        <button type="button" class="close-btn" onclick="closeDraftManager()" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="draft-mgr-info" class="draft-mgr-info"></div>
+      <div id="draft-mgr-list" class="draft-mgr-list"></div>
+      <div class="modal-footer draft-mgr-footer">
+        <button type="button" class="btn btn-danger" id="btn-draft-delete-all" onclick="deleteAllSavedDrafts()" disabled>
+          <i class="fas fa-trash-can" aria-hidden="true"></i> Hapus Semua Draft
+        </button>
+        <button type="button" class="btn btn-outline" onclick="closeDraftManager()">Tutup</button>
+      </div>
+    </div>
+  </div>
+  <!-- MODAL TAMBAH AKUN PENGGUNA (PANEL ADMINISTRATOR) -->
+  <div id="modal-add-user" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-add-user-title" onclick="if(event.target===this) closeAdminModal('modal-add-user')">
+    <div class="modal-content" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 id="modal-add-user-title"><i class="fas fa-user-plus" aria-hidden="true"></i> Tambah Akun Pengguna</h3>
+        <button type="button" class="close-btn" onclick="closeAdminModal('modal-add-user')" aria-label="Tutup form tambah akun">&times;</button>
+      </div>
+      <form id="form-add-user">
+        <div class="form-group">
+          <label for="new-username">Username</label>
+          <input type="text" id="new-username" autocomplete="off" placeholder="Contoh: budi.santoso" required>
+        </div>
+        <div class="form-group">
+          <label for="new-password">Password</label>
+          <input type="password" id="new-password" autocomplete="new-password" placeholder="Masukkan password awal" required>
+        </div>
+        <div class="form-group">
+          <label for="new-nama">Nama Lengkap (Tampil di Kolom Petugas &amp; WO)</label>
+          <input type="text" id="new-nama" autocomplete="off" placeholder="Contoh: Budi Santoso" required>
+        </div>
+        <div class="form-group">
+          <label for="new-role">Otoritas / Role</label>
+          <select id="new-role">
+            <option value="Petugas">Petugas</option>
+            <option value="Administrator">Administrator</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeAdminModal('modal-add-user')">Batal</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-check" aria-hidden="true"></i> Simpan Akun</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL TAMBAH MASTER PELANGGAN (PANEL ADMINISTRATOR) -->
+  <div id="modal-add-master" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-add-master-title" onclick="if(event.target===this) closeAdminModal('modal-add-master')">
+    <div class="modal-content" style="max-width:520px;">
+      <div class="modal-header">
+        <h3 id="modal-add-master-title"><i class="fas fa-database" aria-hidden="true"></i> Tambah IDPEL (MASTER_PELANGGAN)</h3>
+        <button type="button" class="close-btn" onclick="closeAdminModal('modal-add-master')" aria-label="Tutup form tambah IDPEL">&times;</button>
+      </div>
+      <form id="form-add-master">
+        <div class="form-group">
+          <label for="m-idpel">IDPEL (12 Digit)</label>
+          <input type="text" id="m-idpel" inputmode="numeric" placeholder="Contoh: 516080123456" required>
+        </div>
+        <div class="form-group">
+          <label for="m-nama">Nama Pelanggan</label>
+          <input type="text" id="m-nama" placeholder="Nama lengkap pelanggan" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="m-nomormeter">Nomor Meter</label>
+            <input type="text" id="m-nomormeter" required>
+          </div>
+          <div class="form-group flex-1">
+            <label for="m-tarif">Tarif</label>
+            <input type="text" id="m-tarif" placeholder="Contoh: R1T" required>
+          </div>
+          <div class="form-group flex-1">
+            <label for="m-daya">Daya (VA)</label>
+            <input type="number" id="m-daya" placeholder="1300" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="m-alamat">Alamat Pelanggan</label>
+          <input type="text" id="m-alamat" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeAdminModal('modal-add-master')">Batal</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> Tambah ke Master</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div id="period-picker" class="drp-popup hidden" role="dialog" aria-modal="false" aria-label="Filter periode planning" onclick="event.stopPropagation()"></div>
+  <div id="toast-wrap" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script src="config.js"></script>
+  <script src="api-bridge.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+
+
